@@ -1,0 +1,39 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Unzip project
+        run: unzip -o metrolife-3d-open-world-simulator.zip -d app
+      - name: Build web game
+        working-directory: app
+        run: |
+          npm install --legacy-peer-deps
+          npm run build
+      - name: Create Android project
+        working-directory: app
+        run: |
+          npm install --legacy-peer-deps @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+                    echo '{"appId":"com.metrolife.game","appName":"MetroLife","webDir":"dist"}' > capacitor.config.json
+          npx cap add android
+          sed -i 's/<activity/<activity android:screenOrientation="sensorLandscape"/' android/app/src/main/AndroidManifest.xml
+          npx cap sync android
+      - name: Build APK
+        working-directory: app/android
+        run: ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MetroLife-APK
+          path: app/android/app/build/outputs/apk/debug/app-debug.apk
